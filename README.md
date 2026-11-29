@@ -19,6 +19,8 @@ https://github.com/sparrowcode/SettingsIconGenerator
 SettingsIcon(systemName: "bell.fill", backgroundColor: .blue)
 // Force a shape
 SettingsIcon(systemName: "bell.fill", backgroundColor: .blue, shape: .circle)
+// Your own image (logo, app icon) on the same plate
+SettingsIcon(image: Image("Logo"))
 ```
 
 ### UIKit
@@ -26,4 +28,8 @@ SettingsIcon(systemName: "bell.fill", backgroundColor: .blue, shape: .circle)
 ```swift
 let image = UIImage.generateSettingsIcon("bell.fill", backgroundColor: .systemBlue)
 let circle = UIImage.generateSettingsIcon("bell.fill", backgroundColor: .systemBlue, shape: .circle)
+// Your own image on the same plate and canvas, so it lines up with symbol icons in a list
+let logo = UIImage.generateSettingsIcon(image: UIImage(named: "Logo")!)
 ```
+
+A custom image fills the plate (like `scaledToFill`) and is clipped to its shape.

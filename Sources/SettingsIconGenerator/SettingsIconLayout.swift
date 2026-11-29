@@ -10,6 +10,9 @@ struct SettingsIconLayout {
     /* Сторона рамки SwiftUI-иконки: pointSize фона или, где метрики просят, видимая плашка. */
     let frameSide: CGFloat
 
+    /* Сторона видимой плашки. Плашка стоит по центру символа фона, своя картинка заливает ровно её. */
+    let plateSide: CGFloat
+
     /* pointSize глифа с поправкой глифа. */
     let glyphPoints: CGFloat
 
@@ -27,11 +30,13 @@ struct SettingsIconLayout {
 
     private let background: SettingsIconBackground?
 
-    init(systemName: String, size: SettingsIconSize, shape: SettingsIconShape = .platformDefault, metrics: SettingsIconMetrics = .current) {
+    /* systemName — глиф на плашке; nil, когда на плашке своя картинка и глифа нет. */
+    init(systemName: String?, size: SettingsIconSize, shape: SettingsIconShape = .platformDefault, metrics: SettingsIconMetrics = .current) {
         backgroundPoints = size.points(metrics)
-        frameSide = metrics.framesPlate ? backgroundPoints * shape.plateRatio : backgroundPoints
-        glyphPoints = backgroundPoints * metrics.glyphRatio * metrics.glyphScale(for: systemName)
-        glyphOffset = glyphPoints * SettingsIconGlyph.verticalOffset(for: systemName)
+        plateSide = backgroundPoints * shape.plateRatio
+        frameSide = metrics.framesPlate ? plateSide : backgroundPoints
+        glyphPoints = backgroundPoints * metrics.glyphRatio * (systemName.map(metrics.glyphScale(for:)) ?? 1)
+        glyphOffset = glyphPoints * (systemName.map(SettingsIconGlyph.verticalOffset(for:)) ?? 0)
         shadow = metrics.shadow
         /* Тень плашки и кромка замерены на стандартном размере и растут вместе с иконкой: у карточек 26 pt кромка ярче
          (+35 против +26), тень шире. */

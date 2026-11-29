@@ -1,11 +1,16 @@
 import SwiftUI
 
 /* Иконка в стиле Apple Settings для SwiftUI.
- Цветной фон (squircle или circle) с белым SF Symbol по центру. Числа берутся из SettingsIconLayout. */
+ Цветной фон (squircle или circle) с белым SF Symbol по центру — или своя картинка на той же плашке.
+ Числа берутся из SettingsIconLayout. */
 public struct SettingsIcon: View {
 
-    let systemName: String
-    let backgroundColor: Color
+    private enum Content {
+        case symbol(systemName: String, backgroundColor: Color)
+        case image(Image)
+    }
+
+    private let content: Content
     let shape: SettingsIconShape
     let size: SettingsIconSize
 
@@ -18,25 +23,67 @@ public struct SettingsIcon: View {
         shape: SettingsIconShape = .platformDefault,
         size: SettingsIconSize = .standard
     ) {
-        self.systemName = systemName
-        self.backgroundColor = backgroundColor
+        self.content = .symbol(systemName: systemName, backgroundColor: backgroundColor)
+        self.shape = shape
+        self.size = size
+    }
+
+    /* Своя картинка (логотип, иконка приложения) на плашке того же размера и формы, что у символьных иконок:
+     заливает плашку целиком (scaledToFill) и обрезается её формой. Тень плашки и кромка — как у символьных. */
+    public init(
+        image: Image,
+        shape: SettingsIconShape = .platformDefault,
+        size: SettingsIconSize = .standard
+    ) {
+        self.content = .image(image)
         self.shape = shape
         self.size = size
     }
 
     public var body: some View {
-        let layout = SettingsIconLayout(systemName: systemName, size: size, shape: shape)
+        switch content {
+        case .symbol(let systemName, let backgroundColor):
+            plate(SettingsIconLayout(systemName: systemName, size: size, shape: shape)) { layout in
+                Rectangle()
+                    .fill(backgroundFill(layout, color: backgroundColor))
+                    .environment(\.colorScheme, layout.usesLightColor ? .light : colorScheme)
+            } glyph: { layout in
+                /* Label в List ставит иконке imageScale(.large) — символ вырастает ~на четверть.
+                 Фиксируем .medium, чтобы размер задавал только layout. */
+                Image(systemName: systemName)
+                    .font(.system(size: layout.glyphPoints))
+                    .imageScale(.medium)
+                    .foregroundStyle(.white)
+                    .offset(y: layout.glyphOffset)
+                    .shadow(color: .black.opacity(layout.shadow.opacity), radius: layout.shadow.radius, y: layout.shadow.offset)
+            }
+        case .image(let image):
+            plate(SettingsIconLayout(systemName: nil, size: size, shape: shape)) { layout in
+                image
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: layout.plateSide, height: layout.plateSide)
+            } glyph: { _ in
+                EmptyView()
+            }
+        }
+    }
+
+    /* Плашка: заливка под маской из символа фона, тень плашки, кромка и глиф поверх. */
+    private func plate<Fill: View, Glyph: View>(
+        _ layout: SettingsIconLayout,
+        @ViewBuilder fill: (SettingsIconLayout) -> Fill,
+        @ViewBuilder glyph: (SettingsIconLayout) -> Glyph
+    ) -> some View {
         /* Фон рисуется шрифтом с pointSize фона, как в UIKit-генераторе.
          resizable() растягивал бы форму на весь фрейм — фон выходил на ~10% крупнее, чем в UIKit. */
         let background = Image(systemName: shape.backgroundSymbolName)
             .font(.system(size: layout.backgroundPoints))
             .imageScale(.medium)
-        ZStack {
-            /* Цвет с градиентом заливает весь фрейм, форму задаёт маска из символа фона:
+        return ZStack {
+            /* Заливка занимает весь фрейм, форму задаёт маска из символа фона:
              градиент прямо по символу давал тёмную кайму на сглаженном верхнем крае. */
-            Rectangle()
-                .fill(backgroundFill(layout))
-                .environment(\.colorScheme, layout.usesLightColor ? .light : colorScheme)
+            fill(layout)
                 .mask { background }
                 .shadow(color: .black.opacity(layout.plateShadow.opacity), radius: layout.plateShadow.radius, y: layout.plateShadow.offset)
             if let rim = layout.rim {
@@ -44,14 +91,7 @@ public struct SettingsIcon: View {
                 rimBand(background, width: rim.width, opacity: rim.topOpacity)
                 rimBand(background, width: -rim.width, opacity: rim.bottomOpacity)
             }
-            /* Label в List ставит иконке imageScale(.large) — символ вырастает ~на четверть.
-             Фиксируем .medium, чтобы размер задавал только layout. */
-            Image(systemName: systemName)
-                .font(.system(size: layout.glyphPoints))
-                .imageScale(.medium)
-                .foregroundStyle(.white)
-                .offset(y: layout.glyphOffset)
-                .shadow(color: .black.opacity(layout.shadow.opacity), radius: layout.shadow.radius, y: layout.shadow.offset)
+            glyph(layout)
         }
         .frame(width: layout.frameSide, height: layout.frameSide)
     }
@@ -69,9 +109,9 @@ public struct SettingsIcon: View {
     }
 
     /* Градиент из layout; где его нет — плоский цвет. */
-    private func backgroundFill(_ layout: SettingsIconLayout) -> AnyShapeStyle {
+    private func backgroundFill(_ layout: SettingsIconLayout, color backgroundColor: Color) -> AnyShapeStyle {
         guard layout.hasGradient,
-              let resolved = resolvedColor(light: layout.usesLightColor),
+              let resolved = resolvedColor(backgroundColor, light: layout.usesLightColor),
               let fill = layout.fill(for: resolved) else { return AnyShapeStyle(backgroundColor) }
         func color(_ value: SettingsIconColor) -> Color {
             Color(.sRGB, red: value.red, green: value.green, blue: value.blue)
@@ -87,7 +127,7 @@ public struct SettingsIcon: View {
     }
 
     /* Цвет фона в текущем окружении, при usesLightColor — в светлой теме. */
-    private func resolvedColor(light: Bool) -> SettingsIconColor? {
+    private func resolvedColor(_ backgroundColor: Color, light: Bool) -> SettingsIconColor? {
         var environment = environment
         if light {
             environment.colorScheme = .light
